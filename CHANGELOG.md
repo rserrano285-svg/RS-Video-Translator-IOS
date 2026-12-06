@@ -2,7 +2,14 @@
 
 Convención RS Video Translator: cada versión vive en su carpeta (`V1`, `V2`, …) y se registra aquí y en las notas de release de GitHub.
 
-Release actual: **v6** (2026-12-02).
+Versión actual: **V7** (2026-12-05).
+
+## Corrección — Cierres de Safari y modelo de voz más ligero (2026-12-05)
+
+- El vídeo se guarda ahora en IndexedDB **antes** de empezar la transcripción (`await guardarVideo`), para que no se pierda si Safari cierra la página por falta de memoria.
+- La recuperación automática funciona también con **Google Translate** (antes solo reintentaba con Opus-MT, aunque el aviso decía «Trying again by itself» para todos).
+- Nueva opción **Speech model**: permite elegir Whisper `tiny` (menos memoria) además de `base`, para vídeos largos en iPhone.
+- Publicada en la carpeta `V7/`; las versiones anteriores redirigen a ella.
 
 ## Mejora — Renombrado a RS Video Translator (2026-12-02)
 

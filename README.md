@@ -9,7 +9,7 @@ V3 usa **Google Translate** como motor predeterminado (Opus-MT sigue disponible 
 - 13 idiomas: inglés, español, francés, alemán, italiano, portugués, ruso, chino, japonés, árabe, hindi, neerlandés y sueco.
 - **Google Translate** (predeterminado): necesita internet, no descarga modelos de traducción; solo se envía el texto de los subtítulos.
 - **Opus-MT** (opcional): traduce en el dispositivo, descarga modelos la primera vez.
-- Transcripción: Whisper `whisper-base` en el navegador (descarga el modelo la primera vez).
+- Transcripción: Whisper en el navegador (descarga el modelo la primera vez). Puedes elegir `whisper-base` (equilibrado) o `whisper-tiny` (más ligero, recomendado en iPhone con vídeos largos).
 
 ## Subtítulos
 
@@ -17,9 +17,9 @@ Tamaño, altura, color de texto, color y opacidad del fondo. Se puede descargar 
 
 ## Versión y acceso
 
-Release actual: **v6** (2026-12-02). Ver [CHANGELOG.md](CHANGELOG.md) y las notas de release del repositorio — https://rserrano285-svg.github.io/RS-Video-Translator-IOS/V3/
+Versión actual: **V7** (2026-12-05). Ver [CHANGELOG.md](CHANGELOG.md) y las notas de la versión en el repositorio — https://rserrano285-svg.github.io/RS-Video-Translator-IOS/V7/
 
-La URL raíz redirige a la última versión. Convención RS Video Translator: cada versión vive en su carpeta (`V1`, `V2`, `V3`, ...); las rutas antiguas redirigen a la última.
+La URL raíz redirige a la última versión. Convención RS Video Translator: cada versión vive en su carpeta (`V1`, `V2`, ..., `V7`); las rutas antiguas redirigen a la última.
 
 Para instalarla: abre la URL en Safari → *Compartir → Agregar a pantalla de inicio*.
 
