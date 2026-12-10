@@ -2,7 +2,7 @@
 
 **RS Video Translator iOS** es una PWA para iPhone (Safari) que transcribe un video con Whisper, traduce los subtítulos y graba un video nuevo con los subtítulos puestos. Todo en el teléfono: no usa servidor ni laptop.
 
-V3 usa **Google Translate** como motor predeterminado (Opus-MT sigue disponible como opción), evita los 429 de Google y carga el motor de voz solo cuando pulsas *Translate* para que la página no se quede colgada al elegir un vídeo.
+La app usa **Google Translate** como motor predeterminado (Opus-MT sigue disponible como opción), evita los 429 de Google y carga el motor de voz solo cuando pulsas *Translate* para que la página no se quede colgada al elegir un vídeo.
 
 ## Idiomas y motores
 
@@ -19,7 +19,7 @@ Tamaño, altura, color de texto, color y opacidad del fondo. Se puede descargar 
 
 Versión actual: **V7** (2026-12-05). Ver [CHANGELOG.md](CHANGELOG.md) y las notas de la versión en el repositorio — https://rserrano285-svg.github.io/RS-Video-Translator-IOS/V7/
 
-La URL raíz redirige a la última versión. Convención RS Video Translator: cada versión vive en su carpeta (`V1`, `V2`, ..., `V7`); las rutas antiguas redirigen a la última.
+La URL raíz redirige a `V7/`, la única versión publicada. Convención RS Video Translator: cada versión vive en su carpeta (`V1`, `V2`, ..., `V7`); al publicar una nueva se retiran las carpetas anteriores.
 
 Para instalarla: abre la URL en Safari → *Compartir → Agregar a pantalla de inicio*.
 
