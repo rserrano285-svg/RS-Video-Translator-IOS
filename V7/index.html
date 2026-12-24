@@ -256,14 +256,14 @@
     } catch (e) { return null; }
   };
   const intentos = () => { try { return +sessionStorage.getItem("lingua-intentos") || 0; } catch (e) { return 0; } };
-  const MAX_INTENTOS = 4;
+  const MAX_INTENTOS = 2;
   let reintentar = null;   // set when the iPhone closed the page in the middle of a run
   try {
     const quedo = sessionStorage.getItem("lingua-paso");
     if (quedo) {
       sessionStorage.removeItem("lingua-paso");
       const n = intentos();
-      if (n < MAX_INTENTOS && !quedo.startsWith("recording")) {
+      if (n < MAX_INTENTOS && !quedo.startsWith("recording") && !quedo.startsWith("transcribing")) {
         reintentar = { auto: true };
         aviso("The iPhone closed this page while it was " + quedo + " (low memory). Trying again by itself, attempt " + (n + 1) + " of " + MAX_INTENTOS + "…");
       } else {
