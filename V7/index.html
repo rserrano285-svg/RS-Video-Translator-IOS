@@ -229,7 +229,7 @@
 </main>
 
 <footer>
-  <span>RS Video Translator iOS V7.1 · Open source · Runs on your device</span>
+  <span>RS Video Translator iOS V7.2 · Open source · Runs on your device</span>
   <span id="engine-footer">Speech recognition: Whisper · Translation: Google</span>
   <a href="https://paypal.me/rene285serrano" target="_blank" rel="noopener noreferrer">Donar / Apoyar El Proyecto ♥</a>
 </footer>
@@ -469,6 +469,14 @@
     } catch (e) { return null; }
   }
 
+  // Whisper can get stuck repeating one phrase, which hides what is really said.
+  function enBucle(cs) {
+    const w = cs.map((c) => c.texto).join(" ").toLowerCase().match(/[\p{L}\p{M}\p{N}']+/gu) || [];
+    if (w.length < 9) return false;
+    const t = w.slice(2).map((x, i) => w[i] + " " + w[i + 1] + " " + x);
+    return new Set(t).size < t.length * 0.6;
+  }
+
   async function audioDelArchivo(archivo) {
     const Ctx = window.AudioContext || window.webkitAudioContext;
     const ctx = new Ctx({ sampleRate: 16000 });
@@ -553,8 +561,8 @@
         const asr = await pipeline("automatic-speech-recognition", $("modelo").value, { progress_callback: progreso, dtype: { encoder_model: "q8", decoder_model_merged: "q8" } });
         paso("transcribing");
         if (!g.idioma) g.idioma = orig !== "auto" ? orig : await idiomaDelAudio(asr, audio.subarray(0, TROZO));
-        const oir = async (ini, fin) => {
-          const op = { return_timestamps: true, task: "transcribe" };
+        const oirUna = async (ini, fin, extra) => {
+          const op = { return_timestamps: true, task: "transcribe", ...extra };
           if (g.idioma) op.language = g.idioma;
           const sal = await asr(audio.subarray(ini, fin), op);
           const base = ini / SR, tope = fin / SR;
@@ -566,6 +574,17 @@
             if (y <= x) y = x + 2;
             return { ini: x, fin: Math.min(y, tope), texto: c.text.trim() };
           });
+        };
+        // A looping stretch is heard again in halves; very short ones with repetition blocked.
+        const oir = async (ini, fin) => {
+          const cs = await oirUna(ini, fin);
+          if (!enBucle(cs)) return cs;
+          if (fin - ini > 10 * SR) {
+            const m = puntoSilencio(audio, Math.round((ini + fin) / 2) - 2 * SR, Math.round((ini + fin) / 2) + 2 * SR);
+            return [...await oir(ini, m), ...await oir(m, fin)];
+          }
+          const otra = await oirUna(ini, fin, { no_repeat_ngram_size: 3 });
+          return enBucle(otra) ? [] : otra;
         };
         barra.hidden = false;
         while (g.desde < audio.length) {
