@@ -68,6 +68,8 @@
   [hidden] { display: none !important; }
   .visor { position: relative; width: fit-content; max-width: 100%; margin: 0 auto; }
   video { display: block; width: auto; max-width: 100%; max-height: 60vh; border-radius: 12px; background: #000; }
+  .visor.ancho { width: 100%; aspect-ratio: 16/9; background: #000; border-radius: 12px; }
+  .visor.ancho video { width: 100%; height: 100%; max-height: none; object-fit: contain; }
   .sub { position: absolute; left: 50%; transform: translate(-50%, -50%); width: max-content; max-width: 92%;
          padding: .1em .4em; text-align: center; font-weight: 700; line-height: 1.2; pointer-events: none;
          font-family: -apple-system, Helvetica, Arial, sans-serif; }
@@ -174,6 +176,7 @@
       <div id="sub" class="sub" hidden></div>
     </div>
     <p class="nota" style="margin-top:.9rem">Subtitle style</p>
+    <label class="nota" id="anchoOp" hidden><input id="ancho" type="checkbox" checked> Vertical video: use the side areas for the subtitles</label>
     <div class="ctl">
       <label style="grid-column:1/-1">Text size (% of the video height)
         <span class="par"><input id="tam" type="range" min="3" max="12" step="0.5" value="6">
@@ -226,7 +229,7 @@
 </main>
 
 <footer>
-  <span>RS Video Translator iOS V7 · Open source · Runs on your device</span>
+  <span>RS Video Translator iOS V7.1 · Open source · Runs on your device</span>
   <span id="engine-footer">Speech recognition: Whisper · Translation: Google</span>
   <a href="https://paypal.me/rene285serrano" target="_blank" rel="noopener noreferrer">Donar / Apoyar El Proyecto ♥</a>
 </footer>
@@ -263,7 +266,7 @@
     if (quedo) {
       sessionStorage.removeItem("lingua-paso");
       const n = intentos();
-      if (n < MAX_INTENTOS && !quedo.startsWith("recording") && !quedo.startsWith("transcribing")) {
+      if (n < MAX_INTENTOS && !quedo.startsWith("recording")) {
         reintentar = { auto: true };
         aviso("The iPhone closed this page while it was " + quedo + " (low memory). Trying again by itself, attempt " + (n + 1) + " of " + MAX_INTENTOS + "…");
       } else {
@@ -274,7 +277,7 @@
       }
     }
   } catch (e) {}
-  let pipeline, env;
+  let pipeline, env, Tensor;
   let motorCargando = null;
   // Antes había un "await import(...)" al iniciar el script: hasta que el CDN
   // respondía no había listeners y la página parecía colgada. Ahora el motor
@@ -290,7 +293,7 @@
         new Promise((_, rechazar) => { timeout = setTimeout(() => rechazar(new Error("el motor tardó demasiado en cargar")), 20000); }),
       ]).then((m) => {
         clearTimeout(timeout);
-        pipeline = m.pipeline; env = m.env;
+        pipeline = m.pipeline; env = m.env; Tensor = m.Tensor;
         env.allowLocalModels = false;
         return true;
       }).catch((e) => {
@@ -318,6 +321,12 @@
   const estado = $("estado"), barra = $("barra"), ir = $("ir"), video = $("video");
   const cacheTraduccion = new Map();
   const esperar = (ms) => new Promise((res) => setTimeout(res, ms));
+
+  const leerJSON = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+  const ponerJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  (leerJSON("rsvt-trad") || []).forEach(([k, v]) => cacheTraduccion.set(k, v));
+  let candado = null;
+  const despierta = async () => { try { candado = await navigator.wakeLock.request("screen"); } catch (e) {} };
 
   // Google limita peticiones: una cada vez, con pausa, reintentos y caché.
   async function googleTranslate(textos, from, to) {
@@ -352,6 +361,7 @@
       }
       salida = salida || texto;
       cacheTraduccion.set(clave, salida);
+      ponerJSON("rsvt-trad", [...cacheTraduccion]);
       salidas.push(salida);
       await esperar(180);
       const pct = Math.round((i + 1) / textos.length * 100);
@@ -445,6 +455,20 @@
     });
   }
 
+  // Whisper assumes English when no language is given, so ask the model first.
+  async function idiomaDelAudio(asr, trozo) {
+    try {
+      const entrada = await asr.processor(trozo);
+      const inicio = new Tensor("int64", [BigInt(asr.model.config.decoder_start_token_id)], [1, 1]);
+      const { logits } = await asr.model({ ...entrada, decoder_input_ids: inicio });
+      let mejor = null, max = -Infinity;
+      for (const [k, id] of Object.entries(asr.model.generation_config.lang_to_id)) {
+        if (logits.data[id] > max) { max = logits.data[id]; mejor = k.slice(2, -2); }
+      }
+      return mejor;
+    } catch (e) { return null; }
+  }
+
   async function audioDelArchivo(archivo) {
     const Ctx = window.AudioContext || window.webkitAudioContext;
     const ctx = new Ctx({ sampleRate: 16000 });
@@ -511,84 +535,84 @@
     // la interfaz en Safari antes de empezar a leer el audio.
     if (!restaurado) await guardarVideo(archivo);
     try {
-      await cargarMotor();
-      paso("reading the audio of the video");
-      estado.textContent = "Extracting audio…";
-      const durPromise = duracionVideo(archivo);      // en paralelo con la decodificación
-      await new Promise((ok) => setTimeout(ok, 0));   // deja pintar el estado antes del trabajo pesado
-      const audio = await audioDelArchivo(archivo);
-      const durVideo = await durPromise, leido = audio.length / 16000;
-      paso("loading the speech model");
-      etiqueta = "Loading the speech model (it downloads only the first time)…";
-      const asr = await pipeline("automatic-speech-recognition", $("modelo").value, { progress_callback: progreso, dtype: { encoder_model: "q8", decoder_model_merged: "q8" } });
-      barra.hidden = true;
-      paso("transcribing");
-      estado.textContent = "Transcribing… 0%";
-      barra.hidden = false; barra.value = 0;
-      const base0 = { return_timestamps: true, task: "transcribe" };
-      let idioma = orig !== "auto" ? IDIOMAS[orig] : null;
-      const SR = 16000, TROZO = 30 * SR;
-      segmentos = [];
-      let desdeM = 0, vacios = 0, ventanas = 0;
-      while (desdeM < audio.length) {
-        let hastaM = Math.min(audio.length, desdeM + TROZO);
-        if (hastaM < audio.length) hastaM = puntoSilencio(audio, hastaM - 4 * SR, hastaM);
-        if (hastaM - desdeM < SR / 2) break;
-        const base = desdeM / SR, largo = (hastaM - desdeM) / SR;
-        const op = { ...base0 };
-        if (idioma) op.language = idioma;
-        ventanas++;
-        const sal = await asr(audio.subarray(desdeM, hastaM), op);
-        let cs = (sal.chunks || []).filter((c) => c.text && c.text.trim());
-        if (!cs.length && sal.text && sal.text.trim()) cs = [{ text: sal.text, timestamp: [0, largo] }];
-        let avance = hastaM;
-        if (cs.length) {
-          vacios = 0;
-          cs.forEach((c) => {
-            const t = c.text.trim(), a = (c.timestamp[0] ?? 0) + base;
-            if (!segmentos.length || segmentos[segmentos.length - 1].texto !== t)
-              segmentos.push({ ini: a, fin: (c.timestamp[1] ?? (c.timestamp[0] ?? 0) + 3) + base, texto: t });
+      await despierta();
+      const id = [archivo.name, archivo.size, $("modelo").value, orig].join("|");
+      let g = leerJSON("rsvt-avance");
+      if (!g || g.id !== id) g = { id, seg: [], desde: 0, listo: false, idioma: null };
+      segmentos = g.seg;
+      if (!g.listo || $("motor").value !== "google") await cargarMotor();
+      if (!g.listo) {
+        paso("reading the audio of the video");
+        estado.textContent = "Extracting audio…";
+        const durPromise = duracionVideo(archivo);
+        await new Promise((ok) => setTimeout(ok, 0));
+        const audio = await audioDelArchivo(archivo);
+        const durVideo = await durPromise, SR = 16000, TROZO = 30 * SR;
+        paso("loading the speech model");
+        etiqueta = "Loading the speech model (it downloads only the first time)…";
+        const asr = await pipeline("automatic-speech-recognition", $("modelo").value, { progress_callback: progreso, dtype: { encoder_model: "q8", decoder_model_merged: "q8" } });
+        paso("transcribing");
+        if (!g.idioma) g.idioma = orig !== "auto" ? orig : await idiomaDelAudio(asr, audio.subarray(0, TROZO));
+        const oir = async (ini, fin) => {
+          const op = { return_timestamps: true, task: "transcribe" };
+          if (g.idioma) op.language = g.idioma;
+          const sal = await asr(audio.subarray(ini, fin), op);
+          const base = ini / SR, tope = fin / SR;
+          let cs = (sal.chunks || []).filter((c) => c.text && c.text.trim());
+          if (!cs.length && sal.text && sal.text.trim()) cs = [{ text: sal.text, timestamp: [0, null] }];
+          return cs.map((c) => {
+            const x = base + (c.timestamp[0] ?? 0);
+            let y = c.timestamp[1] != null ? base + c.timestamp[1] : x + 3;
+            if (y <= x) y = x + 2;
+            return { ini: x, fin: Math.min(y, tope), texto: c.text.trim() };
           });
-          // Whisper sometimes stops before the end of its window: carry on from where it stopped.
-          const ultimo = cs[cs.length - 1].timestamp[1];
-          if (ultimo != null && ultimo < largo - 3 && hayVoz(audio, desdeM + ultimo * SR, hastaM))
-            avance = Math.max(desdeM + Math.round(ultimo * SR), desdeM + 5 * SR);
-          // With Auto-detect, fix the language after the first result so later windows can't switch language.
-          if (!idioma && orig === "auto") {
-            const d = detectar(segmentos.map((s) => s.texto));
-            if (d && IDIOMAS[d]) idioma = IDIOMAS[d];
+        };
+        barra.hidden = false;
+        while (g.desde < audio.length) {
+          const desde = g.desde;
+          let hasta = Math.min(audio.length, desde + TROZO);
+          if (hasta < audio.length) hasta = puntoSilencio(audio, hasta - 4 * SR, hasta);
+          if (hasta - desde < SR / 2) break;
+          const nuevos = await oir(desde, hasta);
+          // Second pass over every stretch with sound that got no subtitles.
+          const huecos = [];
+          let visto = desde / SR;
+          for (const n of [...nuevos, { ini: hasta / SR, fin: hasta / SR }]) {
+            if (n.ini - visto > 3) huecos.push([Math.round(visto * SR), Math.round(n.ini * SR)]);
+            visto = Math.max(visto, n.fin);
           }
-        } else if (hayVoz(audio, desdeM, hastaM)) {
-          // Nothing came out although there is sound: look again from a later point.
-          vacios++;
-          avance = Math.min(hastaM, desdeM + (vacios === 1 ? 10 : 20) * SR);
+          for (let [x, y] of huecos) {
+            if (!hayVoz(audio, x, y)) continue;
+            const partes = y - x > 20 * SR ? [[x, (x + y) >> 1], [(x + y) >> 1, y]] : [[x, y]];
+            for (const [i, f] of partes) nuevos.push(...await oir(i, f));
+          }
+          nuevos.sort((m, n) => m.ini - n.ini).forEach((n) => {
+            const u = segmentos[segmentos.length - 1];
+            if (!u || u.texto !== n.texto || n.ini >= u.fin + 0.5) segmentos.push(n);
+          });
+          g.desde = hasta;
+          ponerJSON("rsvt-avance", g);
+          try { sessionStorage.removeItem("lingua-intentos"); } catch (e) {}
+          const pct = Math.min(100, Math.round((hasta / audio.length) * 100));
+          barra.value = pct; estado.textContent = "Transcribing… " + pct + "%";
+          await new Promise((ok) => setTimeout(ok, 0));
         }
-        desdeM = avance;
-        const pct = Math.min(100, Math.round((desdeM / audio.length) * 100));
-        barra.value = pct; estado.textContent = "Transcribing… " + pct + "%";
-        await new Promise((ok) => setTimeout(ok, 0)); // la UI sigue respondiendo entre ventanas
+        await asr.dispose();
+        const leido = audio.length / SR;
+        g.corto = durVideo && leido < durVideo - 3 ? " Only " + Math.floor(leido) + " s of " + Math.floor(durVideo) + " s of audio could be read from this video." : "";
+        g.listo = true;
+        ponerJSON("rsvt-avance", g);
       }
-      await asr.dispose();
-
-      const mmss = (s) => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
-      const ultimoFin = segmentos.length ? segmentos[segmentos.length - 1].fin : 0;
-      const cobertura = hayVoz(audio, (ultimoFin + 5) * SR, audio.length)
-        ? " Heads up: the subtitles end at " + mmss(ultimoFin) + " but the video lasts " + mmss(audio.length / SR) + " and there is still sound after that. Try again, or use Better."
-        : "";
-
-      const corto = durVideo && leido < durVideo - 3
-        ? " Only " + mmss(leido) + " of " + mmss(durVideo) + " of audio could be read from this video, so the subtitles can't go further."
-        : "";
-      const detalle = " Details: audio read " + Math.round(leido) + " s of " + (durVideo ? Math.round(durVideo) : "?") +
-        " s, " + ventanas + " windows, subtitles up to " + mmss(ultimoFin) + " (" + segmentos.length + " phrases).";
-      let aviso = cobertura + corto;
-      if (orig === "auto") orig = detectar(segmentos.map((s) => s.texto));
+      let aviso = g.corto || "";
+      const elegido = orig;
+      if (orig === "auto") orig = g.idioma || detectar(segmentos.map((s) => s.texto));
+      const detalle = " (" + segmentos.length + " phrases).";
       const motor = $("motor").value;
       if (motor === "google") {
         paso("translating");
         etiqueta = "Translating with Google...";
         try {
-          const salidas = await googleTranslate(segmentos.map((s) => s.texto), orig || "auto", dest);
+          const salidas = await googleTranslate(segmentos.map((s) => s.texto), elegido, dest);
           segmentos.forEach((s, i) => (s.trad = salidas[i] || s.texto));
         } catch (e) {
           aviso += " Google translation failed: " + e.message + ". The original text was kept.";
@@ -631,11 +655,13 @@
       barra.hidden = true;
       document.getElementById("aviso").hidden = true;
       mostrar(archivo);
+      try { localStorage.removeItem("rsvt-avance"); } catch (e) {}
       estado.textContent = "Done. Press play to see the subtitles." + aviso + detalle;
     } catch (e) {
       barra.hidden = true;
       estado.textContent = "Something went wrong: " + e.message;
     } finally {
+      if (candado) candado.release().catch(() => {});
       paso(null);
       try { sessionStorage.removeItem("lingua-intentos"); } catch (e) {}
       ir.disabled = !(video.files[0] || restaurado);
@@ -678,7 +704,10 @@
   const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return "rgba(" + (n >> 16 & 255) + "," + (n >> 8 & 255) + "," + (n & 255) + "," + a + ")"; };
   const textoEn = (t) => { const s = segmentos.find((x) => t >= x.ini && t < x.fin); return s ? texto(s) : ""; };
 
+  const vertical = () => rep.videoHeight > rep.videoWidth;
   function actualizarSub() {
+    $("anchoOp").hidden = !vertical();
+    rep.parentElement.classList.toggle("ancho", vertical() && $("ancho").checked);
     if (!rep.clientHeight) return;
     const e = estilo(), t = textoEn(rep.currentTime);
     capa.hidden = !t;
@@ -730,7 +759,12 @@
     rep.pause();
     const e = estilo();
     const esc = Math.min(1, 1280 / Math.max(rep.videoWidth, rep.videoHeight));
-    const W = Math.round(rep.videoWidth * esc), H = Math.round(rep.videoHeight * esc);
+    let W = Math.round(rep.videoWidth * esc), H = Math.round(rep.videoHeight * esc);
+    let dx = 0, dw = W;
+    if (vertical() && $("ancho").checked) {
+      H = Math.min(720, H); W = Math.round(H * 16 / 9);
+      dw = Math.round(H * rep.videoWidth / rep.videoHeight); dx = Math.round((W - dw) / 2);
+    }
     const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
     const c = cv.getContext("2d");
 
@@ -771,7 +805,8 @@
     v.play().catch((err) => { if (grab.state !== "inactive") grab.stop(); terminar(err.message); });
 
     const pintar = () => {
-      c.drawImage(v, 0, 0, W, H);
+      c.fillStyle = "#000"; c.fillRect(0, 0, W, H);
+      c.drawImage(v, dx, 0, dw, H);
       dibujarSub(c, W, H, textoEn(v.currentTime), e);
       barra.value = v.duration ? Math.round((v.currentTime / v.duration) * 100) : 0;
       if (!v.ended && grab.state !== "inactive") requestAnimationFrame(pintar);
