@@ -229,7 +229,7 @@
 </main>
 
 <footer>
-  <span>RS Video Translator iOS V7.2 · Open source · Runs on your device</span>
+  <span>RS Video Translator iOS V7.3 · Open source · Runs on your device</span>
   <span id="engine-footer">Speech recognition: Whisper · Translation: Google</span>
   <a href="https://paypal.me/rene285serrano" target="_blank" rel="noopener noreferrer">Donar / Apoyar El Proyecto ♥</a>
 </footer>
@@ -805,7 +805,28 @@
     const trozos = [];
     grab.ondataavailable = (ev) => { if (ev.data.size) trozos.push(ev.data); };
 
+    // If iOS pauses the hidden video, wake it up; give up after 20 s so the button works again.
+    let acabado = false, antes = -1, quieto = 0;
+    despierta();
+    const vigia = setInterval(() => {
+      if (document.hidden || v.ended) return;
+      if (v.currentTime !== antes) {
+        antes = v.currentTime; quieto = 0;
+        if (grab.state === "paused") grab.resume();
+        return;
+      }
+      quieto += 2;
+      if (grab.state === "recording") grab.pause();
+      despierta(); ac.resume(); v.play().catch(() => {});
+      if (quieto >= 20) {
+        terminar("the iPhone paused the recording. Keep this screen open and tap the button to record again.");
+        grab.stop();
+      }
+    }, 2000);
     const terminar = (error) => {
+      if (acabado) return;
+      acabado = true; clearInterval(vigia);
+      if (candado) candado.release().catch(() => {});
       v.remove(); ac.close(); barra.hidden = true; btn.disabled = false; paso(null);
       if (error) { estado.textContent = "Something went wrong: " + error; return; }
       const ext = (grab.mimeType || tipo).includes("mp4") ? "mp4" : "webm";

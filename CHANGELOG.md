@@ -2,7 +2,12 @@
 
 Convención RS Video Translator: cada versión vive en su carpeta (`V1`, `V2`, …) y se registra aquí y en las notas de release de GitHub.
 
-Versión actual: **V7.2** (2026-12-24).
+Versión actual: **V7.3** (2026-12-24).
+
+## Mejora — Grabación sin fallos (V7.3)
+
+- Corrección de problemas en la grabación del video final
+- Mantiene la compatibilidad con V7.2
 
 ## Mejora — Detección de repeticiones en Whisper (V7.2)
 
