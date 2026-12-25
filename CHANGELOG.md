@@ -2,7 +2,14 @@
 
 Convención RS Video Translator: cada versión vive en su carpeta (`V1`, `V2`, …) y se registra aquí y en las notas de release de GitHub.
 
-Versión actual: **V7.3** (2026-12-24).
+Versión actual: **V8** (2026-12-25).
+
+## Mejora — Subtítulos más anchos (V8)
+
+- La app se publica en la carpeta `V8/`; `V7/` solo redirige para no romper el ícono ya instalado
+
+- Los subtítulos usan hasta el 94 % del ancho, incluidas las áreas laterales en videos verticales
+- Las frases largas se muestran por partes de máximo 2 renglones (vista previa, video grabado y `.srt`)
 
 ## Mejora — Grabación sin fallos (V7.3)
 

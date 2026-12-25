@@ -17,9 +17,9 @@ Tamaño, altura, color de texto, color y opacidad del fondo. Se puede descargar 
 
 ## Versión y acceso
 
-Versión actual: **V7.3** (2026-12-24). Ver [CHANGELOG.md](CHANGELOG.md) y las notas de la versión en el repositorio — https://rserrano285-svg.github.io/RS-Video-Translator-IOS/V7/
+Versión actual: **V8** (2026-12-25). Ver [CHANGELOG.md](CHANGELOG.md) y las notas de la versión en el repositorio — https://rserrano285-svg.github.io/RS-Video-Translator-IOS/V8/
 
-La URL raíz redirige a `V7/`, la única versión publicada. Convención RS Video Translator: cada versión vive en su carpeta (`V1`, `V2`, ..., `V7`); al publicar una nueva se retiran las carpetas anteriores.
+La URL raíz redirige a `V8/`, la única versión publicada. Convención RS Video Translator: cada versión vive en su carpeta (`V1`, `V2`, ..., `V8`); al publicar una nueva se retiran las carpetas anteriores.
 
 Para instalarla: abre la URL en Safari → *Compartir → Agregar a pantalla de inicio*.
 
