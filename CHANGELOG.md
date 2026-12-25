@@ -2,16 +2,27 @@
 
 Convención RS Video Translator: cada versión vive en su carpeta (`V1`, `V2`, …) y se registra aquí y en las notas de release de GitHub.
 
-Versión actual: **V7** (2026-12-05).
+Versión actual: **V7.2** (2026-12-24).
+
+## Mejora — Detección de repeticiones en Whisper (V7.2)
+
+- Detecta cuando Whisper repite una frase (ej: "the next day" repetido)
+- Vuelve a escuchar tramos problemáticos en partes más cortas
+- Bloquea repeticiones si persisten tras re-escucha
+- Deja subtítulos vacíos si no se puede transcribir (evita texto repetido)
+- Publicada en la carpeta `V7/`
+
+## Mejora — Resiliencia y soporte videos verticales (V7.1)
+
+- Guarda el avance por bloques de 30 segundos: continúa si Safari cierra la página
+- Vuelve a escuchar tramos sin subtítulos que tuvieron sonido
+- Detecta el idioma del audio antes de transcribir (evita error con Auto-detect)
+- Mantiene la pantalla encendida con Wake Lock API
+- En videos verticales: los subtítulos usan las áreas laterales negras del video
+- Video final horizontal (16:9); opcional marcar "Vertical video" para mantenerlo vertical
+- Publicada en la carpeta `V7/`
 
 ## Corrección — Cierres de Safari y modelo de voz más ligero (2026-12-05)
-
-- El vídeo se guarda ahora en IndexedDB **antes** de empezar la transcripción (`await guardarVideo`), para que no se pierda si Safari cierra la página por falta de memoria.
-- La recuperación automática funciona también con **Google Translate** (antes solo reintentaba con Opus-MT, aunque el aviso decía «Trying again by itself» para todos).
-- Nueva opción **Speech model**: permite elegir Whisper `tiny` (menos memoria) además de `base`, para vídeos largos en iPhone.
-- Publicada en la carpeta `V7/`; las versiones anteriores redirigen a ella.
-
-## Mejora — Renombrado a RS Video Translator (2026-12-02)
 
 - La PWA se llama ahora **RS Video Translator iOS** en título, cabecera, pie, manifiestos y documentación; el icono usa la marca corta **RS-VT**.
 - Se mantienen las claves internas (`lingua-paso`, `lingua-intentos`, base de datos `lingua`) para no perder la recuperación tras un cierre inesperado.
